@@ -52,6 +52,13 @@ def similar(a: dict[str, float], b: dict[str, float]) -> float:
     return sum(x * b[g] for g, x in a.items() if g in b)
 
 
+def added(a: dict[str, float], b: dict[str, float]) -> dict[str, float]:
+    out = dict(a)
+    for g, x in b.items():
+        out[g] = out.get(g, 0.0) + x
+    return out
+
+
 def groups(texts: list[str], threshold: float = THRESHOLD) -> list[list[int]]:
     """Average linkage: the closest pairs join first, and two groups join only while their members are alike on average."""
     first: dict[str, int] = {}
@@ -72,22 +79,23 @@ def groups(texts: list[str], threshold: float = THRESHOLD) -> list[list[int]]:
             index[g].append((i, x))
         pairs += [(-s, j, i) for j, s in score.items() if s >= threshold]
     pairs.sort()
-    known = {(j, i): -s for s, j, i in pairs}
     where = list(range(len(heads)))
     member = {i: [i] for i in where}
+    total = {i: v for i, v in enumerate(vs)}  # sum of the vectors in a group: the product of two sums is the sum over all pairs
+    apart: set[tuple[int, int, int]] = set()  # compared before, and neither group has grown since
     for _, i, j in pairs:
         a, b = where[i], where[j]
-        if a == b:
+        now = (min(a, b), max(a, b), len(member[a]) + len(member[b]))
+        if a == b or now in apart:
             continue
-        total = 0.0
-        for x in member[a]:
-            for y in member[b]:
-                k = (min(x, y), max(x, y))
-                total += known[k] if k in known else similar(vs[x], vs[y])
-        if total / (len(member[a]) * len(member[b])) >= threshold:
+        both = len(member[a]) * len(member[b])
+        if both == 1 or similar(total[a], total[b]) / both >= threshold:
             for y in member[b]:
                 where[y] = a
             member[a] += member.pop(b)
+            total[a] = added(total[a], total.pop(b))
+        else:
+            apart.add(now)
     return sorted((sorted(i for x in m for i in same[heads[x]]) for m in member.values()), key=lambda g: (-len(g), g[0]))
 
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "danggol"
-version = "0.1.0"
+version = "0.1.1"
 description = "Finds what you keep asking your coding agent for, over and over, and drafts a skill, a rule or a script from it."
 readme = "README.md"
 license = "MIT"

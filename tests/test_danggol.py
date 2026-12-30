@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import random
 import shutil
 import subprocess
 import time
@@ -11,7 +12,7 @@ from danggol.cli import main
 from danggol.corrections import corrections, only_corrections
 from danggol.covered import _head
 from danggol.findings import find, is_request
-from danggol.group import groups, pair_scores
+from danggol.group import groups, pair_scores, similar, vectors
 from danggol.secrets import mask
 from danggol.shell import danger, steps
 from danggol.transcripts import read
@@ -419,3 +420,120 @@ def test_finding_can_be_named_by_id(capsys):
     out = capsys.readouterr().out
     assert out.startswith("5. shorter")
     assert "2026-12-0" in out and "짧게 써줘" in out
+
+
+# Found wrong in 0.1.0
+
+def found(tmp_path, kind, **more):
+    return [f for f in find(read(tmp_path / "projects"), **more) if f.kind == kind]
+
+
+def test_message_typed_while_the_agent_works_counts(tmp_path):
+    def queued(prompt, mode="prompt", kind="human"):
+        return {"type": "attachment", "origin": None, "attachment": {"type": "queued_command", "commandMode": mode, "prompt": prompt, "origin": {"kind": kind}}}
+    for s in "abc":
+        write_session(tmp_path, s, [f"task {s}", agent("make a"), queued([{"type": "text", "text": "do not commit"}]), queued("done", "task-notification", "task-notification"), agent("npm test", "git push")])
+    h = read(tmp_path / "projects")
+    assert (len(h.messages), dict(h.skipped)) == (6, {})
+    [f] = found(tmp_path, "correction")
+    assert (f.title, f.times, f.turns_again) == ("no commit or push", 3, 3)
+    [f] = found(tmp_path, "commands")  # the work that was under way is not cut in two
+    assert (f.title, f.times) == ("make a, then npm test, then git push", 3)
+
+
+@pytest.mark.parametrize("texts, title, rule", [
+    (["Write the release notes in Korean", "Draft the release notes in Korean", "write release notes for this version in Korean"], "Write the release notes in Korean", "answer in Korean"),
+    (["릴리스 노트 한국어로 써줘", "이번 릴리스 노트 한국어로 작성해줘", "릴리스 노트를 한국어로 써줘"], "릴리스 노트 한국어로 써줘", "answer in Korean"),
+    (["Fix the lint errors, do not commit", "fix lint errors but don't commit", "Fix the lint errors and do not push"], "Fix the lint errors, do not commit", "no commit or push"),
+])
+def test_request_and_instruction_in_one_sentence_are_both_found(tmp_path, texts, title, rule):
+    for s, t in zip("abc", texts, strict=True):
+        write_session(tmp_path, s, [t])
+    [request], [correction] = found(tmp_path, "request"), found(tmp_path, "correction")
+    assert (request.title, request.times, request.turns_again) == (title, 3, 2)
+    assert (correction.title, correction.times, correction.turns_again) == (rule, 3, 0)
+
+
+@pytest.mark.parametrize("text", ["no, I said in Korean", "한국어로 답해줘", "아니 다시 한국어로 말해줘", "너무 길어. 짧게 써줘", "이번 답변 내용이 너무 길어", "your last two answers are too long", "다른 파일은 건드리지 마",
+    "src 폴더 파일은 지우지 마", "When you finish the page, do not commit", "커밋 메시지 쓸 때는, 이모지 쓰지 마", "please do not commit or push anything yet", "never push without asking me"])
+def test_plain_instruction_is_not_also_a_request(text):
+    assert only_corrections(text)
+
+
+def test_words_about_a_commit_message_are_not_a_ban_on_commits():
+    assert [c.theme.key for c in corrections("don't use emoji in commit messages")] == ["no emoji"]
+    assert [c.theme for c in corrections("never write long commit messages")] == [None]
+    assert "no commit or push" not in [c.theme and c.theme.key for c in corrections("커밋 메시지 길게 하지 마")]
+
+
+def test_two_instructions_in_one_sentence_have_their_own_ids(tmp_path):
+    for s in "abc":
+        write_session(tmp_path / "c", s, ["Do not commit and answer in Korean"])
+    one, two = found(tmp_path / "c", "correction")
+    assert one.id != two.id
+    for f in (one, two):
+        assert main(["draft", f.id, "--to", str(tmp_path / "o"), "--claude-dir", str(tmp_path / "c")]) == 0
+    assert sorted(p.read_text(encoding="utf-8") for p in (tmp_path / "o").iterdir()) == ["- Answer in Korean.\n", "- Do not commit or push unless asked.\n"]
+
+
+def write_skill(folder):
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text("---\nname: run-tests\ndescription: run the tests please\n---\n", encoding="utf-8")
+
+
+def test_linked_skill_is_seen_and_a_catalogue_is_not(tmp_path, capsys):
+    claude = tmp_path / "c"
+    for s in "abc":
+        write_session(claude, s, ["run the tests please"])
+    write_skill(claude / "plugins" / "marketplaces" / "m" / "skills" / "run-tests")
+    main(["--claude-dir", str(claude)])
+    assert "No skill or command seems to cover it." in capsys.readouterr().out
+    write_skill(tmp_path / "kept" / "run-tests")
+    (claude / "skills").mkdir()
+    try:
+        (claude / "skills" / "run-tests").symlink_to(tmp_path / "kept" / "run-tests", target_is_directory=True)
+    except OSError:
+        pytest.skip("links need a right on Windows")
+    main(["--claude-dir", str(claude)])
+    assert "The skill run-tests (~/.claude/skills) seems to cover it" in capsys.readouterr().out
+
+
+def test_rule_file_above_the_working_folder_is_read(tmp_path, capsys):
+    (tmp_path / "repo" / "sub").mkdir(parents=True)
+    (tmp_path / "repo" / "CLAUDE.md").write_text("Never commit.\n", encoding="utf-8")
+    for s in "abc":
+        write_session(tmp_path / "c", s, [{"cwd": str(tmp_path / "repo" / "sub"), "message": {"content": "do not commit"}}])
+    main(["--claude-dir", str(tmp_path / "c")])
+    assert "Already mentioned in CLAUDE.md:1 (repo)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name, count", [("my_shop", 1), ("My-Shop", 1), ("가게", 1), ("꽃집", 0), ("other", 0), ("", 1)])
+def test_project_name_as_the_person_knows_it(tmp_path, name, count):
+    write_session(tmp_path, "s", [{"cwd": "/work/가게/my_shop", "message": {"content": "please bake a cake"}}], project="-work----my-shop")
+    assert len(read(tmp_path / "projects", project=name).messages) == count
+
+
+def test_odd_record_and_half_an_emoji_do_not_stop_it(tmp_path, capsys):
+    for s in "abc":
+        write_session(tmp_path / "c", s, [{"message": "x"}, "paint the fence HALF red"])
+        f = tmp_path / "c" / "projects" / "p" / f"{s}.jsonl"
+        f.write_text(f.read_text(encoding="utf-8").replace("HALF", "\\ud83d"), encoding="utf-8")
+    assert main(["draft", "1", "--to", str(tmp_path / "o"), "--claude-dir", str(tmp_path / "c")]) == 0
+    assert "paint the fence ? red" in (tmp_path / "o" / "paint-the-fence-red" / "SKILL.md").read_text(encoding="utf-8")
+
+
+def test_groups_join_on_the_average_over_all_pairs():
+    texts = [t for _, t in json.loads((EXAMPLES / "labelled.json").read_text(encoding="utf-8"))["tune"]]
+    vs = vectors(texts)
+    for g in groups(texts):
+        pairs = [similar(vs[a], vs[b]) for a in g for b in g if a < b]
+        assert not pairs or sum(pairs) / len(pairs) >= 0.28 - 1e-9
+
+
+def test_a_thousand_messages_are_quick():
+    r = random.Random(1)
+    words = "fix run write check update draft make page tests notes report login shop table header release footer invoice email summary error server color button list order cake stock price chart".split()
+    texts = [" ".join(r.choice(words) for _ in range(6)) + f" {chr(97 + i % 26)}{chr(97 + i // 26 % 26)}{chr(97 + i // 676)}x" for i in range(1000)]
+    start = time.process_time()
+    groups(texts)
+    assert time.process_time() - start < 15

@@ -35,6 +35,7 @@ EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def mask(text: str) -> str:
+    text = text.encode("utf-8", "replace").decode("utf-8")  # half of a cut emoji cannot be printed or written
     text = BEARER.sub(r"\1 [masked]", text)
     for p in PATTERNS:
         text = p.sub("[masked]", text)

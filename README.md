@@ -43,6 +43,8 @@ pip install git+https://github.com/hyeonjoong/danggol
 danggol
 ```
 
+Needs Python 3.11 or newer. Then use a number from your own list, here 4:
+
 ```bash
 danggol show 4
 ```
@@ -62,15 +64,15 @@ danggol draft 4 --to drafts
 
 A draft has gaps marked TODO. danggol refuses to write into `~/.claude` and never overwrites a file. You read the draft and move it yourself.
 
-Options: `--days 30`, `--project NAME`, `--min-sessions 3`, `--threshold 0.28`, `--top 10`, `--json`, `--claude-dir`. Use the same ones for `show` and `draft`, because the numbers depend on them. The id in `--json` can be used instead of a number.
+Options: `--days 30`, `--project NAME`, `--min-sessions 3`, `--threshold 0.28`, `--top 10`, `--json`, `--claude-dir`. Write them after `show 4` or `draft 4`. Use the same ones each time, because the numbers depend on them. The id in `--json` can be used instead of a number.
 
 ## How it works
 
-What counts as typed by you. Session files also hold notices from the host, command wrappers, summaries, prompts to subagents and scripted runs, all recorded as user messages. Recent versions mark a typed message with its origin, and danggol goes by that mark. Older files have no mark, and there it goes by the wrapper tags. Pasted blocks are cut out of a request and compared separately. A resumed session that repeats old records is counted once.
+What counts as typed by you. Session files also hold notices from the host, command wrappers, summaries, prompts to subagents and scripted runs, all recorded as user messages. Recent versions mark a typed message with its origin, and danggol goes by that mark. Older files have no mark, and there it goes by the wrapper tags. A message typed while the agent is still at work counts too. Pasted blocks are cut out of a request and compared separately. A resumed session that repeats old records is counted once.
 
 Requests are compared by runs of two to four letters inside each word, weighted by how rare they are (TF-IDF), and joined by average linkage. This needs no word list and no model, and works on Korean, where endings change and spacing varies.
 
-Instructions such as "shorter" and "too long" share few letters, so ten common ones are recognised by patterns in Korean and English and counted together across both languages. The rest are grouped by wording.
+Instructions such as "shorter" and "too long" share few letters, so ten common ones are recognised by patterns in Korean and English and counted together across both languages. The rest are grouped by wording. "Write the release notes in Korean" counts as both a request and an instruction.
 
 Commands are compared by program and subcommand, three to eight in a row. Looking around (`ls`, `cat`, `grep`) is ignored.
 
@@ -78,7 +80,7 @@ Pasted text is the same when half of the shorter piece is found in the other, ei
 
 Cost is counted, not estimated in minutes: characters typed again after the first time, and turns spent again. An instruction given along with a request costs typing but no turn.
 
-A finding that a skill already covers means something else: the skill is not being used, and its description may be the thing to change. A rule that is already written and still has to be said may need a hook instead. In a diagnostic from anonymized real interactions, agents using the memory system Mem0 still violated 57.5% of the applicable preference checks ([arXiv 2606.13174](https://arxiv.org/abs/2606.13174)).
+Skills, commands and rule files are looked up in the Claude folder, in installed plugins, and in the folders your sessions ran in and those above them. A finding that a skill already covers means something else: the skill is not being used, and its description may be the thing to change. A rule that is already written and still has to be said may need a hook instead. In a diagnostic from anonymized real interactions, agents using the memory system Mem0 still violated 57.5% of the applicable preference checks ([arXiv 2606.13174](https://arxiv.org/abs/2606.13174)).
 
 ## What was tested
 
@@ -104,7 +106,7 @@ A finding that a skill already covers means something else: the skill is not bei
 - Secrets are masked by known forms and by names such as `password=`. A secret in an unusual form can get through. Read a draft before sharing it.
 - WARNING marks in a script go by known command names. A program of your own that deletes things is not marked. Read every line before you remove the exit.
 - Commands in loops, subshells and here-documents are skipped.
-- Time grows with the square of the number of different messages. 2,500 invented ones took about 50 seconds of processor time on a laptop, 1,000 about 5. Use `--days` for long histories.
+- Time grows with the square of the number of different messages. On a laptop 2,500 invented messages of about seven words took 9 seconds of processor time, and 2,500 of about twenty words that were nearly all alike took a minute. Use `--days` for long histories.
 - It reads Claude Code session files only. Their format is not documented as stable. Claude Code deletes old ones, after 30 days by default.
 
 ## Development

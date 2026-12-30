@@ -52,13 +52,18 @@ class Finding:
     @property
     def id(self) -> str:
         """Stays the same while the first occurrence does, unlike the number."""
-        return hashlib.sha256(f"{self.kind}|{self.messages[0].session}|{self.texts[0]}".encode()).hexdigest()[:6]
+        theme = f"|{self.theme.key}" if self.theme else ""  # one sentence can hold two instructions
+        return hashlib.sha256(f"{self.kind}|{self.messages[0].session}|{self.texts[0]}{theme}".encode()).hexdigest()[:6]
 
 
 def _typical(texts: list[str]) -> str:
     """The wording closest to all the others. The shorter one on a tie."""
     vs = vectors(texts)
-    total = [sum(similar(a, b) for b in vs) for a in vs]
+    everything: dict[str, float] = defaultdict(float)
+    for v in vs:
+        for g, x in v.items():
+            everything[g] += x
+    total = [similar(v, everything) for v in vs]
     return texts[min(range(len(texts)), key=lambda i: (-round(total[i], 6), len(texts[i]), i))]
 
 

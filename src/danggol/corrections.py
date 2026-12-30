@@ -8,6 +8,8 @@ from dataclasses import dataclass
 NO = r"(?:do not|don'?t|never|no|without|stop)"
 # "don't forget to commit", "no need to wait": the word is there, the ban is not.
 NOT_FORBID = r"(?! (?:forget|worr|mind|need|problem|hesitat))"
+# "no emoji in commit messages" is about the text of the message.
+NOT_TEXT = r"(?!\s?(?:message|title|log|histor|메시지|제목|로그))"
 MA = r"\s?(?:마|말)"
 
 
@@ -27,7 +29,7 @@ def _t(key: str, said: str, topic: str, en: str, ko: str) -> Theme:
 # Short corrections share few letters even when they mean the same ("shorter", "too long"), and none across
 # languages, so the usual ones are listed. Everything else is grouped by wording.
 THEMES = [
-    _t("no commit or push", rf"\b{NO}\b{NOT_FORBID}(?:(?!\b(?:and|then|but)\b)[^,.;:!?]){{0,25}}\b(?:commit|push)|(?:커밋|푸시|commit|push).{{0,8}}(?:하지{MA}|금지|안\s?돼)", r"\b(?:commit|push)|커밋|푸시",
+    _t("no commit or push", rf"\b{NO}\b{NOT_FORBID}(?:(?!\b(?:and|then|but)\b)[^,.;:!?]){{0,25}}\b(?:commit|push){NOT_TEXT}|(?:커밋|푸시|commit|push){NOT_TEXT}.{{0,8}}(?:하지{MA}|금지|안\s?돼)", r"\b(?:commit|push)|커밋|푸시",
        "Do not commit or push unless asked.", "요청받지 않으면 커밋하거나 푸시하지 않는다."),
     _t("answer in Korean", r"\bin korean\b|(?:한국어|한글|우리말)로(?!\s?(?:된|쓰인|쓴|작성된|나온))", r"korean|한국어|한글|우리말", "Answer in Korean.", "한국어로 답한다."),
     _t("answer in English", r"\b(?:answer|reply|respond|write|speak|say it) (?:\w+ )?in english\b|영어로\s?(?:답|말해|대답)", r"\bin english\b|영어로", "Answer in English.", "영어로 답한다."),
@@ -53,6 +55,16 @@ CUE = re.compile(
     re.I,
 )
 MIN, MAX = 4, 200
+# Themes about the form of the result. What stands before them in a sentence is the work itself.
+STYLE = {"answer in Korean", "answer in English", "shorter", "plain words"}
+CLAUSE = re.compile(r"[,;:]|\s-\s|\b(?:and|but|then)\b|(?:고|되|는데|지만)(?=[\s,])")
+CONDITION = re.compile(r"^\s*(?:when|if|for|after|before|while|once|unless|from|next time)\b|(?:때|때는|때도|때마다|경우|경우에|경우에는|면)\s*,?\s*$", re.I)
+FILLER = set(
+    "a an the and or but then so also just please no not yes ok i you we me my your it its this that these those is are be was to of again always now still can could would will should "
+    "do did said say told tell answer answers reply replies respond response write speak explain make keep much more very all everything next time "
+    "아니 아니야 응 네 그리고 그냥 다시 또 좀 더 항상 계속 제발 모두 전부 다 이거 그거 이건 그건 이걸 그걸 말 말은 말했잖아 "
+    "답 답은 답을 답변 답변은 답변을 답변이 대답 대답은 설명 설명은 설명을 설명이 앞으로 앞으로는 이제 지금 내가 나한테 꼭".split()
+)
 
 
 @dataclass(frozen=True)
@@ -95,7 +107,23 @@ def corrections(text: str) -> list[Correction]:
     return [Correction(" ".join(said), t) for t, said in by_theme.values()] + rest
 
 
+def _asks_too(s: str) -> bool:
+    """Whether a sentence asks for work before it says how: "Write the release notes in Korean", "fix the lint errors, do not commit"."""
+    found = [(m.start(), m[0].lower(), t.key) for t in THEMES if (m := t.said.search(s))] or [(m.start(), "", "") for m in [CUE.search(s)] if m]
+    if not found:
+        return False
+    start, said, key = min(found)
+    before = s[:start]
+    if key not in STYLE and not said.startswith("without"):
+        # "do not touch the other files" in Korean starts with the files, so a ban needs a clause of its own before it.
+        ends = [m.end() for m in CLAUSE.finditer(before)]
+        before = before[: ends[-1]] if ends else ""
+    if said.startswith(("too ", "너무")) or CONDITION.search(before):
+        return False
+    return len([w for w in re.findall(r"\w+", before.lower()) if w not in FILLER]) >= 2
+
+
 def only_corrections(text: str) -> bool:
     """True when nothing in the message is a request for work."""
     parts = sentences(text)
-    return any(map(_is_correction, parts)) and all(_is_correction(s) or len(s) < MIN for s in parts)
+    return any(map(_is_correction, parts)) and all(len(s) < MIN or _is_correction(s) and not _asks_too(s) for s in parts)

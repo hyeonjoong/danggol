@@ -47,21 +47,39 @@ def _read(p: Path) -> str:
         return ""
 
 
+def _files(folder: Path, name: str) -> list[Path]:
+    """Below a folder at any depth. Skills are often links to folders kept elsewhere, and rglob does not follow links."""
+    if not folder.is_dir():
+        return []
+    found = {*folder.rglob(name), *folder.glob(f"*/{name}")}
+    return sorted(p for p in found if "marketplaces" not in p.relative_to(folder).parts)  # a catalogue, not what is installed
+
+
+def _with_parents(folders: Iterable[str]) -> list[Path]:
+    """Claude Code also reads the rule files above the folder it runs in."""
+    home = Path.home()
+    out = set()
+    for f in map(Path, folders):
+        if f.is_absolute():
+            out |= {f, *(p for p in f.parents if p != home and p not in home.parents)}
+    return sorted(out, key=lambda p: (-len(p.parts), p))
+
+
 def existing(claude: Path, folders: Iterable[str] = ()) -> list[Existing]:
     """Skills, commands and rules for this person and for the folders the sessions ran in."""
-    roots = [(claude, "~/.claude")] + [(Path(f) / ".claude", f"{Path(f).name}/.claude") for f in sorted(folders)]
+    roots = [(claude, "~/.claude")] + [(f / ".claude", f"{f.name}/.claude") for f in _with_parents(folders)]
     out: dict[tuple[str, str], Existing] = {}
     for root, label in roots:
         for sub in ("skills", "plugins"):
-            for p in sorted((root / sub).rglob("SKILL.md")) if (root / sub).is_dir() else []:
+            for p in _files(root / sub, "SKILL.md"):
                 h = _head(_read(p))
                 name = h.get("name") or p.parent.name
                 out.setdefault(("skill", name), Existing("skill", name, f"{name.replace('-', ' ')} {h.get('description', '')} {h.get('when_to_use', '')}", f"{label}/{sub}"))
-        for p in sorted((root / "commands").rglob("*.md")) if (root / "commands").is_dir() else []:
+        for p in _files(root / "commands", "*.md"):
             body = _read(p)
             text = _head(body).get("description") or body[:500]
             out.setdefault(("command", p.stem), Existing("command", p.stem, f"{p.stem.replace('-', ' ')} {text}", f"{label}/commands"))
-        files = [root / "CLAUDE.md", *(sorted((root / "rules").rglob("*.md")) if (root / "rules").is_dir() else [])]
+        files = [root / "CLAUDE.md", *_files(root / "rules", "*.md")]
         if root != claude:
             files += [root.parent / n for n in ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md")]
         for p in files:

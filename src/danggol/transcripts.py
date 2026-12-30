@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -94,6 +95,14 @@ def _time(value: object) -> datetime | None:
         return None
 
 
+def _queued(d: dict) -> dict | None:
+    """A message typed while the agent was at work is stored as an attachment. Here it becomes a user record."""
+    a = d.get("attachment")
+    if not isinstance(a, dict) or a.get("type") != "queued_command" or a.get("commandMode") != "prompt":
+        return None
+    return d | {"type": "user", "queued": True, "message": {"content": a.get("prompt")}, "origin": a.get("origin"), "isMeta": d.get("isMeta") or a.get("isMeta")}
+
+
 def _records(file: Path, history: History) -> list[dict]:
     out = []
     with file.open(encoding="utf-8", errors="replace") as f:
@@ -105,7 +114,9 @@ def _records(file: Path, history: History) -> list[dict]:
             except ValueError:
                 history.unreadable_lines += 1
                 continue
-            if isinstance(d, dict) and d.get("type") in ("user", "assistant"):
+            if isinstance(d, dict) and d.get("type") == "attachment":
+                d = _queued(d)
+            if isinstance(d, dict) and d.get("type") in ("user", "assistant") and isinstance(d.get("message"), dict):
                 out.append(d)
     return out
 
@@ -115,14 +126,18 @@ def read(projects: Path, days: int | None = None, project: str = "", now: dateti
     h = History()
     since = (now or datetime.now().astimezone()) - timedelta(days=days) if days else None
     seen: set[str] = set()  # a resumed or forked session repeats old records
+    project = unicodedata.normalize("NFC", project).lower()
     for file in sorted(projects.glob("*/*.jsonl")):
-        if project and project.lower() not in file.parent.name.lower():
+        # Claude Code turns every other character of a path into a hyphen: my_shop is kept as my-shop.
+        if re.sub(r"[^a-z0-9]", "-", project) not in re.sub(r"[^a-z0-9]", "-", file.parent.name.lower()):
             continue
         try:
             records = _records(file, h)
         except OSError:
             h.skipped["files that could not be opened"] += 1
             continue
+        if not project.isascii() and not any(project in unicodedata.normalize("NFC", str(d.get("cwd", ""))).lower() for d in records):
+            continue  # the folder name has only hyphens for these letters
         h.files += 1
         marks = any(isinstance(d.get("origin"), dict) and d["origin"].get("kind") == "human" for d in records)
         current: Message | None = None
@@ -173,7 +188,9 @@ def read(projects: Path, days: int | None = None, project: str = "", now: dateti
                 continue
             if d.get("cwd"):
                 h.folders.add(str(d["cwd"]))
-            current = Message(str(d.get("sessionId") or file.stem), file.parent.name, at, text, pasted, replied)
-            h.messages.append(current)
+            message = Message(str(d.get("sessionId") or file.stem), file.parent.name, at, text, pasted, replied)
+            h.messages.append(message)
+            if current is None or not d.get("queued"):
+                current = message  # work that was under way still belongs to the request before
     h.messages.sort(key=lambda m: (m.at.timestamp() if m.at else 0, m.session))
     return h
