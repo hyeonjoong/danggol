@@ -1,0 +1,24 @@
+{
+  "note": "Invented skills, and which group of requests in labelled.json each one covers. A group that is not listed under covers has no skill. The other skills are there to be confused with.",
+  "covers": {"tune": {"tests": "run-tests", "notes": "release-notes", "csv": "csv-clean", "mail_ko": "mail-reply", "chart_ko": "chart"},
+             "held_out": {"deploy": "staging-deploy", "pr": "pr-text", "paper": "paper-search", "meet_ko": "meeting-notes", "slide_ko": "slides"}},
+  "skills": {
+    "run-tests": "Run the test suite and show which tests fail and why. Use for: run the tests, run all tests again, what fails.",
+    "release-notes": "Draft release notes or a changelog from merged commits. Use when a version is about to be released.",
+    "csv-clean": "Clean a csv file: remove duplicate rows, fix the header, trim spaces.",
+    "mail-reply": "메일 답장 초안을 쓴다. 이 메일에 답장 써줘, 답장 초안 부탁해 같은 요청에 쓴다.",
+    "chart": "데이터를 막대 그래프나 선 그래프로 그린다. 그래프 그려줘, 막대그래프로 보여줘 같은 말에 쓴다.",
+    "staging-deploy": "Deploy the current build to the staging server and check that it is up.",
+    "pr-text": "Write the title and description of a pull request from the diff of a branch.",
+    "paper-search": "Search for recent papers on a topic, list them with year and link.",
+    "meeting-notes": "회의 녹취나 메모를 회의록으로 정리한다. 회의록 만들어줘, 회의 내용 요약해줘 같은 요청에 쓴다.",
+    "slides": "발표 자료와 슬라이드를 만든다. 발표자료 만들어줘, 슬라이드로 만들어줘 같은 요청에 쓴다.",
+    "docx": "Use this skill whenever the user wants to create, read, edit or change Word documents. Triggers include any mention of a report, memo, letter, template, table of contents, page numbers, images, comments, find and replace, or turning content into a finished document. Do not use for spreadsheets, code or web pages.",
+    "statistics": "Choose the right statistical test, check assumptions, run the analysis and report the result with effect sizes, confidence intervals and a power calculation. Use for research data, experiments and surveys.",
+    "browser": "Open web pages, click, fill in forms, take screenshots, read the page text and check a site after a change. Use for testing pages and for finding out why something looks wrong.",
+    "contract": "계약서 초안을 검토하고 빠진 조항, 불리한 조건, 날짜와 금액의 오류를 찾아 표로 정리해서 보고한다.",
+    "travel": "출장 일정과 비용을 정리한다. 기차와 숙소를 비교하고 영수증을 모아 보고서로 만들어준다.",
+    "security": "Look for security problems in the code: injection, leaked secrets, missing checks, unsafe defaults. Report the file, the line and how to fix it.",
+    "design": "Make a page or a prototype look good. Colors, spacing, type, dark mode, layout on phones. Use when the user asks for something that looks better."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "note": "Invented requests. Same label: the same request in other words. Empty label: asked once, or a near miss on purpose. Topics in tune were used to choose the threshold, topics in held_out only to report the result.",
+  "tune": [
+    ["tests", "run the tests"], ["tests", "please run all the tests again"], ["tests", "can you run the test suite and tell me what fails"], ["tests", "run tests and show failures"],
+    ["notes", "write release notes for this version"], ["notes", "draft the release notes from the commits"], ["notes", "release notes please, from the merged commits"], ["notes", "make the changelog text for the release"],
+    ["standup", "summarize what we did today for standup"], ["standup", "give me a standup summary of today's work"], ["standup", "short summary of today for the standup"], ["standup", "what did we get done today? standup format"],
+    ["review", "review this diff for bugs"], ["review", "look over the diff and find bugs"], ["review", "code review of the current diff please"], ["review", "check my changes for mistakes before I merge"],
+    ["csv", "clean up this csv and remove duplicate rows"], ["csv", "remove the duplicates from the csv file"], ["csv", "dedupe the csv rows and fix the header"],
+    ["mail_ko", "이 메일 답장 초안 써줘"], ["mail_ko", "메일 답장 좀 써줘"], ["mail_ko", "답장 메일 초안 부탁해"], ["mail_ko", "이 메일에 뭐라고 답장할지 써줘"],
+    ["week_ko", "이번 주 한 일 정리해줘"], ["week_ko", "주간 보고용으로 이번 주 한 일 정리"], ["week_ko", "이번 주 업무 정리해서 보고서로 만들어줘"], ["week_ko", "주간보고 써줘"],
+    ["chart_ko", "이 데이터로 막대 그래프 그려줘"], ["chart_ko", "막대그래프로 그려줘"], ["chart_ko", "데이터 그래프로 그려서 보여줘"], ["chart_ko", "그래프 하나 만들어줘 막대로"],
+    ["trans_ko", "영어로 번역해줘"], ["trans_ko", "이 문단 영어로 번역 부탁"], ["trans_ko", "아래 글 영문으로 번역해줘"], ["trans_ko", "이거 영어로 자연스럽게 번역해줘"],
+    ["tests_ko", "테스트 돌려줘"], ["tests_ko", "테스트 전부 다시 돌려봐"], ["tests_ko", "테스트 돌리고 실패한 거 알려줘"],
+    ["", "delete the old test files"], ["", "why is the login page so slow"], ["", "add a dark mode switch to settings"], ["", "rename the release branch"],
+    ["", "what does this regular expression match"], ["", "set up a database for the demo"], ["", "convert the csv to json"], ["", "upgrade node to the next version"],
+    ["", "테스트 파일 이름 바꿔줘"], ["", "이 함수 뭐 하는 거야"], ["", "로그인 화면 색 바꿔줘"], ["", "메일 서버 설정 알려줘"],
+    ["", "지난달 매출 파일 어디 있어"], ["", "그래프 색을 파란색으로 바꿔줘"], ["", "영어 이름 추천해줘"], ["", "이번 주 날씨 어때"]
+  ],
+  "held_out": [
+    ["deploy", "deploy this to staging"], ["deploy", "push the build to staging and check it is up"], ["deploy", "please deploy to the staging server"], ["deploy", "staging deploy again"],
+    ["docs", "update the readme to match the code"], ["docs", "the readme is out of date, update it"], ["docs", "bring the readme in line with the current code"], ["docs", "readme update please"],
+    ["pr", "write a pull request description"], ["pr", "describe this change for the pull request"], ["pr", "pull request text for this branch please"], ["pr", "draft the PR body"],
+    ["lint", "fix the lint errors"], ["lint", "clean up all lint warnings and errors"], ["lint", "make the linter pass"], ["lint", "lint is failing, fix it"],
+    ["paper", "find recent papers on this topic"], ["paper", "search for papers about this from the last two years"], ["paper", "look for recent papers on the subject and list them"],
+    ["meet_ko", "회의록 정리해줘"], ["meet_ko", "이 회의 내용 회의록으로 정리"], ["meet_ko", "회의 녹취 정리해서 회의록 만들어줘"], ["meet_ko", "오늘 회의 요약 부탁해"],
+    ["typo_ko", "맞춤법 검사해줘"], ["typo_ko", "맞춤법이랑 띄어쓰기 봐줘"], ["typo_ko", "이 글 맞춤법 확인해줘"], ["typo_ko", "오타 있는지 봐줘"],
+    ["slide_ko", "발표 자료 만들어줘"], ["slide_ko", "이 내용으로 발표자료 만들어줘"], ["slide_ko", "발표용 슬라이드 만들어줘"], ["slide_ko", "슬라이드로 만들어줘 발표할 거야"],
+    ["excel_ko", "엑셀 파일 합쳐줘"], ["excel_ko", "엑셀 여러 개 하나로 합쳐줘"], ["excel_ko", "이 엑셀들 한 시트로 합쳐줘"],
+    ["sched_ko", "내일 일정 알려줘"], ["sched_ko", "내일 일정 뭐 있어"], ["sched_ko", "내일 회의 일정 정리해서 알려줘"],
+    ["", "roll back the last deploy"], ["", "translate the readme into French"], ["", "close all stale pull requests"], ["", "turn off the lint rule for long lines"],
+    ["", "print the paper in two columns"], ["", "how many users signed up"], ["", "make the header sticky"], ["", "explain this stack trace"],
+    ["", "회의실 예약해줘"], ["", "엑셀 매크로 지워줘"], ["", "발표 시간 몇 분이야"], ["", "내일까지 할 일 추가해줘"],
+    ["", "이 코드 왜 느려"], ["", "글자 크기 키워줘"], ["", "사진 배경 지워줘"], ["", "오늘 점심 뭐 먹지"]
+  ]
+}

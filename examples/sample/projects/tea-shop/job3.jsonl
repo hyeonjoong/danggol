@@ -1,0 +1,1 @@
+{"type": "user", "uuid": "u0055", "sessionId": "job3", "timestamp": "2026-12-04T10:00:00Z", "entrypoint": "sdk-cli", "message": {"role": "user", "content": "check the stock table and send a report"}}
